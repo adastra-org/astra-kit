@@ -1,8 +1,3 @@
 export * from './core'
-export {
-  Goo,
-  GooBlob,
-  useGooEngine,
-  type GooBlobProps,
-  type GooProps,
-} from './react'
+export { useGooEngine } from './context'
+export { Goo, GooBlob, type GooBlobProps, type GooProps } from './react'

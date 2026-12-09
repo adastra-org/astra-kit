@@ -1,4 +1,11 @@
-import { motion, useSpring, useTransform, type MotionValue } from 'motion/react'
+import {
+  LazyMotion,
+  domAnimation,
+  m,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
 import { toneOf, type Tone } from './tone'
 
@@ -31,32 +38,34 @@ export function Ring({
   useEffect(() => v.set(value), [v, value])
   const offset = useTransformOffset(v, c)
   return (
-    <svg
-      aria-hidden
-      width={size}
-      height={size}
-      className="absolute inset-0 -rotate-90"
-    >
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        strokeWidth={width}
-        className="stroke-border"
-      />
-      <motion.circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        strokeWidth={width}
-        strokeLinecap="round"
-        strokeDasharray={c}
-        style={{ strokeDashoffset: offset }}
-        className={stroke[tone]}
-      />
-    </svg>
+    <LazyMotion features={domAnimation}>
+      <svg
+        aria-hidden
+        width={size}
+        height={size}
+        className="absolute inset-0 -rotate-90"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={width}
+          className="stroke-border"
+        />
+        <m.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={width}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          style={{ strokeDashoffset: offset }}
+          className={stroke[tone]}
+        />
+      </svg>
+    </LazyMotion>
   )
 }
 

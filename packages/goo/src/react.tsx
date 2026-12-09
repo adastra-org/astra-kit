@@ -1,6 +1,4 @@
 import {
-  createContext,
-  use,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -8,6 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { Ctx, useGooEngine } from './context'
 import {
   GooEngine,
   type BlobState,
@@ -15,18 +14,9 @@ import {
   type GooSettings,
 } from './engine'
 
-const Ctx = createContext<GooEngine | null>(null)
-
 const reducedMotion = () =>
   typeof matchMedia === 'function' &&
   matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** El motor del `<Goo>` más cercano. */
-export function useGooEngine(): GooEngine {
-  const e = use(Ctx)
-  if (!e) throw new Error('useGooEngine: falta un <Goo> arriba')
-  return e
-}
 
 export type GooProps = Partial<GooSettings> & {
   /** Color de la unión. Un rol del DS, p. ej. `var(--surface-raised)`. */

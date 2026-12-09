@@ -20,7 +20,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertContent, StatContent, TextContent, ValueContent } from './parts'
 import type { Tone } from './tone'
 
@@ -154,7 +154,8 @@ const query = new URLSearchParams(location.search)
 
 export function HudLab() {
   const [screen, setScreen] = useState<Screen>(
-    (['pie', 'auto', 'avion'] as const).find((s) => s === query.get('hud')) ??
+    () =>
+      (['pie', 'auto', 'avion'] as const).find((s) => s === query.get('hud')) ??
       'auto',
   )
   const [physics, setPhysics] = useState<Omit<GooSettings, 'instant'>>({
@@ -211,6 +212,7 @@ export function HudLab() {
 
   const toggleAlert = (id: AlertId) =>
     setAlerts((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))
+  const alertSet = useMemo(() => new Set(alerts), [alerts])
 
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[20rem_minmax(0,1fr)] md:grid-rows-1">
@@ -267,7 +269,7 @@ export function HudLab() {
                 (Object.keys(ALERTS) as AlertId[]).map((id) => (
                   <Chip
                     key={id}
-                    selected={alerts.includes(id)}
+                    selected={alertSet.has(id)}
                     onClick={() => toggleAlert(id)}
                   >
                     {ALERTS[id].label}
