@@ -55,3 +55,47 @@ describe('<TextUi>', () => {
     // `textui:hide` no se verifica acá: la salida es de `Reveal` (AnimatePresence) y happy-dom no termina la animación.
   })
 })
+
+describe('<TextUi> icon', () => {
+  test('sin key, el icon del mapa va a la izquierda', () => {
+    mount(
+      <TextUi
+        data={{ icon: 'car', text: 'Garaje' }}
+        icons={{ car: <svg data-testid="car" /> }}
+      />,
+    )
+    expect(host.querySelector('[data-testid="car"]')).not.toBeNull()
+    expect(host.querySelector('kbd')).toBeNull()
+    expect(host.textContent).toBe('Garaje')
+  })
+
+  test('con key manda la tecla; con tone y icon manda el icon propio con el color del tono', () => {
+    mount(
+      <TextUi
+        data={{ key: 'e', icon: 'car', text: 'Abrir' }}
+        icons={{ car: <svg data-testid="car" /> }}
+      />,
+    )
+    expect(host.querySelector('kbd')).not.toBeNull()
+    expect(host.querySelector('[data-testid="car"]')).toBeNull()
+    act(() => root!.unmount())
+    root = null
+    document.body.innerHTML = ''
+    mount(
+      <TextUi
+        data={{ icon: 'car', tone: 'safe', text: 'Zona' }}
+        icons={{ car: <svg data-testid="car" /> }}
+      />,
+    )
+    expect(host.querySelector('[data-testid="car"]')).not.toBeNull()
+    expect(
+      host.querySelector('[data-testid="car"]')!.parentElement!.className,
+    ).toContain('text-(--lead)')
+  })
+
+  test('un icon que no está en el mapa se ignora', () => {
+    mount(<TextUi data={{ icon: 'nope', text: 'Solo texto' }} icons={{}} />)
+    expect(host.querySelector('svg')).toBeNull()
+    expect(host.textContent).toBe('Solo texto')
+  })
+})

@@ -41,3 +41,13 @@ lab en Edge (Chromium de escritorio). Marcar `[x]` solo tras probarlo en el clie
 - [ ] Minimapa real: la fila de estado y el velocímetro alternativo se anclan al borde del minimapa con cualquier safezone y
       relación de aspecto (16:9, 21:9).
 - [ ] Legibilidad del anillo y del número sobre escenas claras (mediodía) y oscuras.
+
+## Primitivas (paridad con ox_lib)
+
+- [ ] `menu:key`: con `SetNuiFocus(false, true)` (teclado del juego, cursor no) las teclas reenviadas por Lua mueven el menú de lista y
+      Enter / Backspace no disparan otra cosa del juego.
+- [ ] Menú de lista con la NUI con foco: toma el foco al abrir y las flechas reales lo mueven sin doble acción.
+- [ ] `input[type=color]` nativo: si CEF OSR no abre el selector, el campo hexadecimal sigue siendo suficiente.
+- [ ] Slider: el arrastre con el mouse sigue al puntero en OSR (`setPointerCapture`).
+- [ ] Alerta con `timeout`: la barra se vacía a la velocidad correcta y `alert:result` llega con `timeout`.
+- [ ] Skill check con `{ areaSize, speedMultiplier }` de recursos reales de ox_lib: la dificultad se siente comparable.

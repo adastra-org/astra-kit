@@ -151,3 +151,94 @@ describe('<ContextMenu>', () => {
     expect(host.querySelector('h2')!.textContent).toBe('Más')
   })
 })
+
+describe('<ContextMenu> progress, readOnly y canClose', () => {
+  function mountWith(menu: ContextMenuData) {
+    picked.length = 0
+    closed = 0
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() =>
+      root!.render(
+        <ContextMenu
+          data={menu}
+          onSelect={(p) => picked.push(p)}
+          onClose={() => closed++}
+        />,
+      ),
+    )
+  }
+
+  test('progress dibuja una barra proporcional y el número tabular', () => {
+    mountWith({
+      id: 'm',
+      title: 'M',
+      items: [
+        { id: 'a', label: 'Motor', progress: 62.4 },
+        { id: 'b', label: 'Frenos', progress: 250 },
+        { id: 'c', label: 'Sin barra' },
+      ],
+    })
+    const rows = items()
+    const fill = (i: number) =>
+      rows[i]!.querySelector<HTMLElement>('[style*="width"]')
+    expect(fill(0)!.style.width).toBe('62%')
+    expect(rows[0]!.textContent).toContain('62 %')
+    expect(rows[0]!.querySelector('.tabular-nums')).not.toBeNull()
+    expect(fill(1)!.style.width).toBe('100%')
+    expect(fill(2)).toBeNull()
+  })
+
+  test('readOnly: se muestra como información, sin menuitem ni foco, y se salta con las flechas', async () => {
+    mountWith({
+      id: 'm',
+      title: 'M',
+      items: [
+        { id: 'a', label: 'Abrir' },
+        { id: 'info', label: 'Dueño', description: 'Faku', readOnly: true },
+        { id: 'b', label: 'Cerrar' },
+      ],
+    })
+    expect(items().map((r) => r.textContent)).toEqual(['Abrir', 'Cerrar'])
+    const info = host.querySelector<HTMLElement>('[data-readonly]')!
+    expect(info.textContent).toContain('Dueño')
+    expect(info.textContent).toContain('Faku')
+    expect(info.getAttribute('role')).toBe('group')
+    expect(info.tagName).not.toBe('BUTTON')
+    expect(info.tabIndex).toBe(-1)
+    expect(info.className).not.toContain('hover:')
+    await key('ArrowDown')
+    expect(document.activeElement!.textContent).toBe('Cerrar')
+    await act(async () => info.click())
+    expect(picked).toEqual([])
+  })
+
+  test('canClose: false quita el botón de cerrar y Escape no hace nada en la raíz', async () => {
+    mountWith({ ...data, canClose: false })
+    expect(host.querySelector('[aria-label="Cerrar"]')).toBeNull()
+    await key('Escape')
+    await key('ArrowLeft')
+    expect(closed).toBe(0)
+  })
+
+  test('canClose: false, Escape sigue volviendo de un submenú', async () => {
+    mountWith({ ...data, canClose: false })
+    await key('End')
+    await key('ArrowRight')
+    expect(host.querySelector('h2')!.textContent).toBe('Más')
+    await key('Escape')
+    expect(host.querySelector('h2')!.textContent).toBe('Garaje')
+    await key('Escape')
+    expect(host.querySelector('h2')!.textContent).toBe('Garaje')
+    expect(closed).toBe(0)
+  })
+
+  test('por defecto hay botón de cerrar y funciona', async () => {
+    mountWith(data)
+    await act(async () =>
+      host.querySelector<HTMLElement>('[aria-label="Cerrar"]')!.click(),
+    )
+    expect(closed).toBe(1)
+  })
+})

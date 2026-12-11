@@ -2,6 +2,7 @@ import { Goo, GooBlob } from '@adastrarp/goo'
 import type { NotifyNormalized, NotifyType } from '@adastrarp/nui'
 import { CircleAlert, CircleCheck, CircleX, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { IconMap } from './shared'
 import { TOAST_GAP, TOAST_WIDTH, toastHeight } from './useNotifications'
 
 const TYPES: Record<
@@ -25,14 +26,17 @@ const TYPES: Record<
 /**
  * Pila de toasts: cada uno es una pill que nace del borde derecho (goo, spring `gentle`, con arco) y se pega a las
  * vecinas mientras la pila se reacomoda. Sin foco ni mouse: es feedback, no un control. `aria-live` anuncia las nuevas
- * (los errores como `alert`).
+ * (los errores como `alert`). `icon` de una notificación reemplaza el ícono del tipo si la clave está en `icons`; el
+ * color sigue siendo el del tipo.
  */
 export function Notifications({
   items,
   className,
+  icons,
 }: {
   items: NotifyNormalized[]
   className?: string
+  icons?: IconMap
 }) {
   const placed: { n: NotifyNormalized; h: number; y: number }[] = []
   for (const n of items) {
@@ -82,7 +86,7 @@ export function Notifications({
                 }}
               >
                 <span aria-hidden className={`shrink-0 ${t.tone}`}>
-                  {t.icon}
+                  {(n.icon && icons?.[n.icon]) || t.icon}
                 </span>
                 <span className="sr-only">{t.name}: </span>
                 <div className="min-w-0 flex-1">
