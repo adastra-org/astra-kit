@@ -4,11 +4,14 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { SkillCheck } from './SkillCheck'
 import {
+  CUSTOM_SPEED,
+  CUSTOM_ZONE,
   DIFFICULTY,
   createRound,
   inZone,
   judgeKey,
   markerAngle,
+  roundShape,
 } from './skillCheckLogic'
 
 describe('skillCheckLogic', () => {
@@ -20,6 +23,47 @@ describe('skillCheckLogic', () => {
         expect(round.zoneStart).toBeGreaterThanOrEqual(70)
         expect(round.zoneStart + round.zoneSize).toBeLessThanOrEqual(360)
       }
+    }
+  })
+
+  test('roundShape: las dificultades usan su tabla; una a medida usa areaSize y easy / speedMultiplier', () => {
+    expect(roundShape('hard')).toEqual(DIFFICULTY.hard)
+    expect(roundShape({ areaSize: 50, speedMultiplier: 1 })).toEqual({
+      zone: 50,
+      duration: DIFFICULTY.easy.duration,
+    })
+    expect(roundShape({ areaSize: 40, speedMultiplier: 2 })).toEqual({
+      zone: 40,
+      duration: DIFFICULTY.easy.duration / 2,
+    })
+  })
+
+  test('roundShape: la zona y la velocidad a medida se acotan', () => {
+    expect(roundShape({ areaSize: 1, speedMultiplier: 1 }).zone).toBe(
+      CUSTOM_ZONE.min,
+    )
+    expect(roundShape({ areaSize: 500, speedMultiplier: 1 }).zone).toBe(
+      CUSTOM_ZONE.max,
+    )
+    expect(roundShape({ areaSize: 50, speedMultiplier: 100 }).duration).toBe(
+      Math.round(DIFFICULTY.easy.duration / CUSTOM_SPEED.max),
+    )
+    expect(roundShape({ areaSize: 50, speedMultiplier: 0.001 }).duration).toBe(
+      Math.round(DIFFICULTY.easy.duration / CUSTOM_SPEED.min),
+    )
+  })
+
+  test('createRound con una ronda a medida: la zona cabe en el anillo', () => {
+    for (const r of [0, 0.5, 0.999]) {
+      const round = createRound(
+        { areaSize: 120, speedMultiplier: 1.5 },
+        ['e'],
+        () => r,
+      )
+      expect(round.difficulty).toBe('custom')
+      expect(round.zoneSize).toBe(120)
+      expect(round.zoneStart).toBeGreaterThanOrEqual(70)
+      expect(round.zoneStart + round.zoneSize).toBeLessThanOrEqual(360)
     }
   })
 
@@ -182,5 +226,36 @@ describe('<SkillCheck>', () => {
     )
     press('e') // fuera de zona: falla y termina
     expect(pending).toBeNull()
+  })
+})
+
+describe('<SkillCheck> rondas a medida', () => {
+  test('mezcla dificultades y rondas a medida; cada una usa su zona y su duración', () => {
+    const out: boolean[] = []
+    mount(
+      {
+        rounds: [
+          { areaSize: 100, speedMultiplier: 2 }, // zona 100°, vuelta de 1100 ms
+          'easy',
+        ],
+      },
+      out,
+    )
+    const arc = () => host.querySelector('[data-zone]')!.getAttribute('d')!
+    const first = arc()
+    at(500) // 163 grados: dentro de 70..170
+    press('e')
+    expect(out).toEqual([])
+    expect(host.querySelector('[role="status"]')!.textContent).toContain(
+      'Ronda 2 de 2',
+    )
+    expect(arc()).not.toBe(first)
+  })
+
+  test('una ronda a medida más rápida vence antes que easy', () => {
+    const out: boolean[] = []
+    mount({ rounds: [{ areaSize: 30, speedMultiplier: 4 }] }, out) // 550 ms
+    at(600)
+    expect(out).toEqual([false])
   })
 })

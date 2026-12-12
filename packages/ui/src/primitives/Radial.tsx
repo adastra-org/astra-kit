@@ -8,8 +8,11 @@ import { useFocusTrap, type IconMap } from './shared'
 
 export interface RadialProps {
   data: RadialData
-  /** Ids desde el menú raíz hasta el ítem elegido (los submenús suman un id por nivel). */
-  onSelect: (path: string[]) => void
+  /**
+   * Ids desde el menú raíz hasta el ítem elegido (los submenús suman un id por nivel). `keepOpen` es `true` cuando el
+   * ítem lo pidió: el radial sigue abierto y quien lo monta no debe cerrarlo.
+   */
+  onSelect: (path: string[], keepOpen?: boolean) => void
   /** Escape o el centro en el nivel raíz. */
   onClose: () => void
   icons?: IconMap
@@ -22,7 +25,8 @@ const FOCUS =
  * Menú radial: orbes goo en anillo alrededor de un centro; cada orbe nace del centro y se estira a su lugar. Centro =
  * cerrar (o volver, dentro de un submenú). Teclado: → ↓ siguiente (horario), ← ↑ anterior, Inicio Fin, Enter / Espacio
  * eligen y abren submenús, Backspace / Escape vuelven (Escape en la raíz cierra). Los deshabilitados se saltan y quedan
- * `aria-disabled`. El nombre del ítem activo se lee bajo el centro. Pensado para 3 a 10 ítems.
+ * `aria-disabled`. Un ítem con `keepOpen` avisa la elección y deja el radial abierto (`onSelect(path, true)`). El nombre
+ * del ítem activo se lee bajo el centro. Pensado para 3 a 10 ítems.
  */
 export function Radial({ data, onSelect, onClose, icons }: RadialProps) {
   const [trail, setTrail] = useState<RadialItem[]>([])
@@ -50,7 +54,7 @@ export function Radial({ data, onSelect, onClose, icons }: RadialProps) {
       return
     }
     setActive(index)
-    onSelect([...trail.map((t) => t.id), item.id])
+    onSelect([...trail.map((t) => t.id), item.id], item.keepOpen === true)
   }
   const back = () => {
     if (depth === 0) return onClose()

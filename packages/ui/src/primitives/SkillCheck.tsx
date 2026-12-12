@@ -31,11 +31,12 @@ const arc = (start: number, size: number) =>
 export function SkillCheck({ data, onResult }: SkillCheckProps) {
   const [index, setIndex] = useState(0)
   const keysKey = data.keys.join('|')
+  const roundsKey = JSON.stringify(data.rounds)
   const rounds = useMemo(
     () => data.rounds.map((d) => createRound(d, data.keys)),
     // `id` regenera las rondas si Lua manda otra prueba.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.id, keysKey, data.rounds.join('|')],
+    [data.id, keysKey, roundsKey],
   )
   const round = rounds[index]!
   const marker = useRef<SVGGElement>(null)

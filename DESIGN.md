@@ -89,7 +89,8 @@ cuando se acercan; una alerta nace desde la pill que la origina. El color dice e
 ## Componentes
 
 `Glass` · `Surface` · `Panel` · `Reveal` · `Button` (`primary` | `secondary` | `ghost` | `danger`; uno primario por pantalla) ·
-`IconButton` (`label` obligatorio) · `Chip` (`aria-pressed` / `aria-selected`) · `Kbd` · `Field` (label obligatorio, `hint`, `error`).
+`IconButton` (`label` obligatorio) · `Chip` (`aria-pressed` / `aria-selected`) · `Kbd` · `Field` (label obligatorio, `hint`, `error`) ·
+`ListMenu` (menú de lista no modal, al borde izquierdo; la selección se desliza con el spring `snappy`).
 Radios del DS: controles `rounded-md` (12), paneles `rounded-lg` (16), tags `rounded-sm` (6).
 
 ## Checklist (cada pantalla que use el kit)

@@ -199,3 +199,30 @@ describe('<Radial>', () => {
     expect(orb('Barco').textContent).toBe('B')
   })
 })
+
+describe('<Radial> keepOpen', () => {
+  test('un ítem con keepOpen avisa la elección con keepOpen = true; los demás, sin él', async () => {
+    const calls: [string[], boolean | undefined][] = []
+    mount(
+      <Radial
+        data={{
+          id: 'r',
+          items: [
+            { id: 'toggle', label: 'Luces', keepOpen: true },
+            { id: 'saludar', label: 'Saludar' },
+          ],
+        }}
+        onSelect={(p, keep) => calls.push([p, keep])}
+        onClose={() => {}}
+      />,
+    )
+    await click(orb('Luces'))
+    await click(orb('Saludar'))
+    expect(calls).toEqual([
+      [['toggle'], true],
+      [['saludar'], false],
+    ])
+    // sigue montado: no se cierra solo
+    expect(orbs()).toHaveLength(2)
+  })
+})

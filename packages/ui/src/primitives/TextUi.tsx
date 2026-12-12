@@ -3,6 +3,7 @@ import { Info, ShieldCheck, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cx } from '../cx'
 import { Kbd } from '../Kbd'
+import type { IconMap } from './shared'
 
 const TONES: Record<TextUiTone, { icon: ReactNode; className: string }> = {
   safe: {
@@ -23,22 +24,28 @@ const TONES: Record<TextUiTone, { icon: ReactNode; className: string }> = {
  * Pill de interacción: `[E] Abrir`. Sin tecla, solo texto centrado. `tone` la colorea según el lugar (zona protegida,
  * zona roja). Es un aviso (`role="status"`), no toma foco ni mouse. La entrada y salida la da `Reveal` en el host.
  *
+ * `icon` (clave del mapa `icons`) va a la izquierda cuando no hay `key`; sin tono, en `ink-muted`.
+ *
  * Radios concéntricos: lo que va a la izquierda (tecla o ícono) es una pill de 24 px con el mismo padding (8 px) arriba,
  * abajo y a la izquierda, así su radio es el de la pill menos ese padding.
  */
-export function TextUi({ data }: { data: TextUiData }) {
+export function TextUi({ data, icons }: { data: TextUiData; icons?: IconMap }) {
   const tone = data.tone ? TONES[data.tone] : null
+  const custom = data.icon ? icons?.[data.icon] : undefined
   const lead = data.key ? (
     <Kbd
       keys={data.key.length === 1 ? data.key.toUpperCase() : data.key}
       round
     />
-  ) : tone ? (
+  ) : custom || tone ? (
     <span
       aria-hidden
-      className="grid size-6 place-items-center rounded-full text-(--lead)"
+      className={cx(
+        'grid size-6 place-items-center rounded-full [&_svg]:size-4',
+        tone ? 'text-(--lead)' : 'text-ink-muted',
+      )}
     >
-      {tone.icon}
+      {custom ?? tone!.icon}
     </span>
   ) : null
   return (
