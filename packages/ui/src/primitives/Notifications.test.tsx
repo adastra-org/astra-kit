@@ -159,3 +159,40 @@ describe('useNotifications', () => {
     expect(true).toBe(true)
   })
 })
+
+describe('<Notifications> icon', () => {
+  test('icon reemplaza el ícono del tipo; sin entrada en el mapa queda el del tipo', () => {
+    const items = [
+      normalizeNotify({
+        id: 'a',
+        type: 'success',
+        description: 'Con ícono',
+        icon: 'car',
+      }),
+      normalizeNotify({
+        id: 'b',
+        type: 'info',
+        description: 'Sin entrada',
+        icon: 'nope',
+      }),
+      normalizeNotify({ id: 'c', type: 'warning', description: 'Sin icon' }),
+    ]
+    mount(
+      <Notifications
+        items={items}
+        icons={{ car: <svg data-testid="car" /> }}
+      />,
+    )
+    const toast = (type: string) =>
+      host.querySelector<HTMLElement>(`[data-type="${type}"]`)!
+    expect(toast('success').querySelector('[data-testid="car"]')).not.toBeNull()
+    expect(toast('info').querySelector('[data-testid="car"]')).toBeNull()
+    expect(toast('info').querySelector('svg')).not.toBeNull()
+    expect(toast('warning').querySelector('svg')).not.toBeNull()
+  })
+
+  test('normalizeNotify conserva el icon como texto y lo omite si falta', () => {
+    expect(normalizeNotify({ description: 'x', icon: 'car' }).icon).toBe('car')
+    expect(normalizeNotify({ description: 'x' }).icon).toBeUndefined()
+  })
+})

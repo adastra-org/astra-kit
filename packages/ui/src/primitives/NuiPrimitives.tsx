@@ -7,6 +7,7 @@ import {
   type AlertData,
   type ContextMenuData,
   type InputDialogData,
+  type ListMenuData,
   type ProgressNormalized,
   type ProgressStatus,
   type RadialData,
@@ -18,6 +19,8 @@ import { Reveal } from '../Reveal'
 import { Alert } from './Alert'
 import { ContextMenu } from './ContextMenu'
 import { InputDialog } from './InputDialog'
+import { ListMenu } from './ListMenu'
+import { LIST_MENU_KEYS } from './listMenuLogic'
 import { Notifications } from './Notifications'
 import { Progress } from './Progress'
 import { Radial } from './Radial'
@@ -109,6 +112,34 @@ export function NuiPrimitives({ icons }: NuiPrimitivesProps = {}) {
   usePrimitiveEvent('radial:close', () => setRadialOpen(false))
   useScreenBlur(menuOpen || inputOpen || alertOpen || radialOpen)
 
+  // Menú de lista: no modal (sin blur ni scrim: el jugador sigue jugando). Elegir, cambiar y cerrar avisan a Lua. Un
+  // `menu:open` nuevo reemplaza al abierto sin avisar su cierre: Lua sabe que lo reemplazó.
+  const [list, setList] = useState<(ListMenuData & { run: number }) | null>(
+    null,
+  )
+  const [listOpen, setListOpen] = useState(false)
+  const listRun = useRef(0)
+  // Menú abierto ahora: se lee por ref porque Lua puede mandar `open` y `close` en el mismo tick, antes de un render.
+  const listActive = useRef<string | null>(null)
+  usePrimitiveEvent('menu:open', (d) => {
+    listRun.current += 1
+    listActive.current = d.id
+    setList({ ...d, run: listRun.current })
+    setListOpen(true)
+  })
+  usePrimitiveEvent('menu:close', () => {
+    const id = listActive.current
+    if (id === null) return
+    listActive.current = null
+    setListOpen(false)
+    // Sin callback: Lua ya sabe que lo cerró (igual que `context:close` y `radial:close`).
+  })
+  usePrimitiveEvent('menu:key', (d) => {
+    const key = LIST_MENU_KEYS[d.key]
+    if (listActive.current !== null && key)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  })
+
   // Skill check: sin blur ni modal (el jugador sigue viendo el mundo). Una prueba a la vez; una nueva falla la anterior.
   // `skillcheck:input` reenvía la tecla como `keydown` cuando la NUI no tiene el teclado.
   const [skill, setSkill] = useState<SkillCheckNormalized | null>(null)
@@ -141,7 +172,7 @@ export function NuiPrimitives({ icons }: NuiPrimitivesProps = {}) {
 
   return (
     <>
-      <Notifications items={toasts.items} />
+      <Notifications items={toasts.items} icons={icons} />
       {skill && (
         <div
           data-adastra="SkillCheckHost"
@@ -159,6 +190,7 @@ export function NuiPrimitives({ icons }: NuiPrimitivesProps = {}) {
           <InputDialog
             key={input.id}
             data={input}
+            icons={icons}
             onResult={(values) => {
               setInputOpen(false)
               void callbackPrimitive('input:result', { id: input.id, values })
@@ -187,8 +219,8 @@ export function NuiPrimitives({ icons }: NuiPrimitivesProps = {}) {
             key={radial.id}
             data={radial}
             icons={icons}
-            onSelect={(path) => {
-              setRadialOpen(false)
+            onSelect={(path, keepOpen) => {
+              if (!keepOpen) setRadialOpen(false)
               void callbackPrimitive('radial:select', { id: radial.id, path })
             }}
             onClose={() => {
@@ -219,10 +251,30 @@ export function NuiPrimitives({ icons }: NuiPrimitivesProps = {}) {
         )}
       </Reveal>
       <Reveal
+        open={listOpen}
+        className="fixed top-1/2 left-6 z-40 -translate-y-1/2"
+      >
+        {list && (
+          <ListMenu
+            key={`${list.id}:${list.run}`}
+            data={list}
+            icons={icons}
+            onSelect={(e) => void callbackPrimitive('menu:select', e)}
+            onChange={(e) => void callbackPrimitive('menu:change', e)}
+            onClose={(reason) => {
+              if (listActive.current !== list.id) return
+              listActive.current = null
+              setListOpen(false)
+              void callbackPrimitive('menu:close', { id: list.id, reason })
+            }}
+          />
+        )}
+      </Reveal>
+      <Reveal
         open={textUiOpen}
         className="pointer-events-none fixed bottom-1/3 left-1/2 z-40 -translate-x-1/2"
       >
-        {textUi && <TextUi data={textUi} />}
+        {textUi && <TextUi data={textUi} icons={icons} />}
       </Reveal>
       {progress && (
         <div

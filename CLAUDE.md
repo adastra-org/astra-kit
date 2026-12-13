@@ -26,4 +26,4 @@ UI compartida de las NUI de Ad Astra (FiveM). Org: `adastra-org`. Ver [README.md
 
 Rama -> PR -> review de Faku -> merge. `bun run check` verde antes de cada commit (el commit gate lo exige).
 Commits: `<type>(<scope>): <msg> [v<version>]`, identidad `Faku <hola@facupresa.com>`,
-trailer `Co-authored-by: Ether <ether@itica.lat>`. `scripts/publish.ts` lo corre Faku a mano.
+trailer `Co-authored-by: Ether <ether@wefaber.net>`. `scripts/publish.ts` lo corre Faku a mano.

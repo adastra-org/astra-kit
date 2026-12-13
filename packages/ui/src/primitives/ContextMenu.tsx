@@ -1,16 +1,16 @@
 import type { ContextItem, ContextMenuData, ContextTone } from '@adastrarp/nui'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { cx } from '../cx'
 import { Surface } from '../Surface'
-import { useFocusTrap, type IconMap } from './shared'
+import { progressOf, useFocusTrap, type IconMap } from './shared'
 
 export interface ContextMenuProps {
   data: ContextMenuData
   /** Ids desde el menú raíz hasta el ítem elegido (los submenús suman un id por nivel). */
   onSelect: (path: string[]) => void
-  /** Escape en el nivel raíz. */
+  /** Escape en el nivel raíz (no suena con `data.canClose === false`). */
   onClose: () => void
   icons?: IconMap
 }
@@ -18,6 +18,10 @@ export interface ContextMenuProps {
 // Cada ítem se ve como botón también en reposo (fondo y borde suaves); hover y foco lo levantan.
 const ROW =
   'flex w-full items-center gap-3 border border-border bg-surface-overlay/40 px-4 text-left text-body text-ink transition-colors duration-(--duration-fast) hover:border-border-strong hover:bg-surface-overlay focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-ink-subtle aria-disabled:hover:bg-transparent motion-reduce:transition-none'
+
+// Fila informativa (`readOnly`): sin borde ni fondo de botón y sin hover; solo muestra datos.
+const INFO =
+  'flex w-full items-center gap-3 px-4 text-left text-body text-ink aria-disabled:text-ink-subtle'
 
 const TONE: Record<ContextTone, { row: string; icon: string }> = {
   accent: {
@@ -40,7 +44,9 @@ const SNAPPY = { type: 'spring', stiffness: 320, damping: 24, mass: 1 } as const
 /**
  * Menú de contexto navegable con teclado: ↑ ↓ Inicio Fin mueven, Enter / Espacio eligen, → o Enter abren un submenú,
  * ← / Backspace / Escape vuelven (Escape en la raíz cierra). Los ítems deshabilitados se saltan y quedan `aria-disabled`.
- * Foco con tabindex móvil: una sola parada de Tab dentro del menú.
+ * Los `readOnly` son filas de información: se saltan igual, sin hover ni selección. `progress` dibuja una barra fina bajo
+ * la etiqueta. Con `canClose: false` no hay botón de cerrar y Escape no hace nada en la raíz. Foco con tabindex móvil:
+ * una sola parada de Tab dentro del menú.
  */
 export function ContextMenu({
   data,
@@ -59,14 +65,17 @@ export function ContextMenu({
 
   const parent = trail.at(-1)
   const items = parent?.items ?? data.items
-  const enabled = items.flatMap((it, i) => (it.disabled ? [] : [i]))
+  const canClose = data.canClose !== false
+  const enabled = items.flatMap((it, i) =>
+    it.disabled || it.readOnly ? [] : [i],
+  )
   const current = enabled.includes(active) ? active : (enabled[0] ?? -1)
 
   // El foco sigue al ítem activo (y cae en el primero al entrar a un submenú).
   useEffect(() => {
     list.current
-      ?.querySelectorAll<HTMLElement>('[role="menuitem"]')
-      [current]?.focus()
+      ?.querySelector<HTMLElement>(`[data-index="${current}"]`)
+      ?.focus()
   }, [current, trail.length])
 
   const go = (step: 1 | -1) => {
@@ -75,7 +84,7 @@ export function ContextMenu({
     setActive(enabled[(at + step + enabled.length) % enabled.length]!)
   }
   const enter = (item: ContextItem, index: number) => {
-    if (item.disabled) return
+    if (item.disabled || item.readOnly) return
     if (item.items) {
       setDir(1)
       setTrail((t) => [...t, item])
@@ -86,7 +95,7 @@ export function ContextMenu({
     setActive(index)
   }
   const back = () => {
-    if (trail.length === 0) return onClose()
+    if (trail.length === 0) return canClose ? onClose() : undefined
     setDir(-1)
     setTrail((t) => t.slice(0, -1))
     setActive(0)
@@ -145,7 +154,17 @@ export function ContextMenu({
             <ChevronLeft size={18} aria-hidden />
           </button>
         )}
-        <h2 className="truncate text-h4">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-h4">{title}</h2>
+        {canClose && (
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={onClose}
+            className="-mr-1 grid size-7 shrink-0 place-items-center rounded-full text-ink-muted transition-colors duration-(--duration-fast) hover:bg-surface-overlay hover:text-ink focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        )}
       </div>
       <motion.div
         key={trail.map((t) => t.id).join('/') || '.'}
@@ -165,45 +184,51 @@ export function ContextMenu({
         transition={reduce ? { duration: 0 } : SNAPPY}
       >
         {items.map((item, i) => {
-          const rich = Boolean(item.description || item.metadata?.length)
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              aria-disabled={item.disabled || undefined}
-              aria-haspopup={item.items ? 'menu' : undefined}
-              tabIndex={i === current ? 0 : -1}
-              onClick={() => enter(item, i)}
-              onMouseEnter={() => !item.disabled && setActive(i)}
-              className={cx(
-                ROW,
-                rich ? 'rounded-lg py-3' : 'h-11 rounded-full',
-                item.tone && !item.disabled && TONE[item.tone].row,
-              )}
-            >
+          const progress = progressOf(item.progress)
+          const rich = Boolean(
+            item.description || item.metadata?.length || progress !== null,
+          )
+          const toned = item.tone && !item.disabled && !item.readOnly
+          const body = (
+            <>
               {item.icon && icons?.[item.icon] && (
                 <span
                   aria-hidden
                   className={cx(
                     'shrink-0',
-                    item.tone && !item.disabled
-                      ? TONE[item.tone].icon
-                      : 'text-ink-muted',
+                    toned ? TONE[item.tone!].icon : 'text-ink-muted',
                   )}
                 >
                   {icons[item.icon]}
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span
-                  className={cx(
-                    'block truncate text-label',
-                    item.tone && !item.disabled && TONE[item.tone].icon,
+                <span className="flex items-baseline justify-between gap-3">
+                  <span
+                    className={cx(
+                      'block min-w-0 truncate text-label',
+                      toned && TONE[item.tone!].icon,
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                  {progress !== null && (
+                    <span className="shrink-0 text-caption text-ink-muted tabular-nums">
+                      {progress} %
+                    </span>
                   )}
-                >
-                  {item.label}
                 </span>
+                {progress !== null && (
+                  <span
+                    aria-hidden
+                    className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-sunken"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-accent-fill"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </span>
+                )}
                 {item.description && (
                   <span className="block text-body-sm text-ink-muted">
                     {item.description}
@@ -236,6 +261,40 @@ export function ContextMenu({
                   className="shrink-0 text-ink-muted"
                 />
               )}
+            </>
+          )
+          if (item.readOnly) {
+            return (
+              <div
+                key={item.id}
+                role="group"
+                aria-label={item.label}
+                data-index={i}
+                data-readonly=""
+                className={cx(INFO, rich ? 'rounded-lg py-3' : 'h-11')}
+              >
+                {body}
+              </div>
+            )
+          }
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              data-index={i}
+              aria-disabled={item.disabled || undefined}
+              aria-haspopup={item.items ? 'menu' : undefined}
+              tabIndex={i === current ? 0 : -1}
+              onClick={() => enter(item, i)}
+              onMouseEnter={() => !item.disabled && setActive(i)}
+              className={cx(
+                ROW,
+                rich ? 'rounded-lg py-3' : 'h-11 rounded-full',
+                toned && TONE[item.tone!].row,
+              )}
+            >
+              {body}
             </button>
           )
         })}

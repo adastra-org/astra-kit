@@ -1,12 +1,24 @@
 import { mockNui } from '@adastrarp/nui'
 import { Chip, NuiPrimitives, Surface } from '@adastrarp/ui'
-import { Banknote, Car, Fuel, Gauge, Heart, Wrench } from 'lucide-react'
+import {
+  Banknote,
+  Car,
+  Fuel,
+  Gauge,
+  Heart,
+  Lightbulb,
+  Lock,
+  MapPin,
+  User,
+  Wrench,
+} from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   AlertGroup,
   ContextMenuGroup,
   Group,
   InputDialogGroup,
+  ListMenuGroup,
   NotificationGroup,
   ProgressGroup,
   RadialGroup,
@@ -48,6 +60,9 @@ export function NuiLab() {
       'skillcheck:result',
       'radial:select',
       'radial:close',
+      'menu:select',
+      'menu:change',
+      'menu:close',
     ]
     const offs = events.map((e) =>
       mockNui(e, (d: unknown) => {
@@ -89,6 +104,7 @@ export function NuiLab() {
         <AlertGroup />
         <SkillCheckGroup />
         <RadialGroup />
+        <ListMenuGroup />
 
         <Surface level="sunken" className="p-3">
           <p className="mb-1 text-eyebrow">Eventos a Lua</p>
@@ -116,6 +132,10 @@ const ICONS = {
   banknote: <Banknote size={20} />,
   heart: <Heart size={20} />,
   fuel: <Fuel size={20} />,
+  lightbulb: <Lightbulb size={20} />,
+  lock: <Lock size={20} />,
+  user: <User size={20} />,
+  pin: <MapPin size={20} />,
 }
 
 // Ancho mínimo del escenario virtual: el diálogo más ancho (26rem) con su margen entra sin recortarse.

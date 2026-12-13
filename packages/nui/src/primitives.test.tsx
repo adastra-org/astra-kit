@@ -114,3 +114,101 @@ describe('normalización', () => {
     ).toEqual({ id: 's', rounds: ['hard', 'easy'], keys: ['w', 'a'] })
   })
 })
+
+describe('normalización: campos nuevos', () => {
+  test('notify: icon como texto, omitido si falta', () => {
+    expect(normalizeNotify({ description: 'x', icon: 'car' }).icon).toBe('car')
+    expect(normalizeNotify({ description: 'x' }).icon).toBeUndefined()
+  })
+
+  test('skillcheck: acepta rondas a medida, coacciona números y descarta las inválidas', () => {
+    expect(
+      normalizeSkillCheck({
+        id: 's',
+        rounds: [
+          'easy',
+          { areaSize: 40, speedMultiplier: 1.5 },
+          { areaSize: '30' as never, speedMultiplier: '2' as never },
+          { areaSize: 0, speedMultiplier: 1 },
+          { areaSize: 20 } as never,
+          null as never,
+          'nope' as never,
+        ],
+      }).rounds,
+    ).toEqual([
+      'easy',
+      { areaSize: 40, speedMultiplier: 1.5 },
+      { areaSize: 30, speedMultiplier: 2 },
+    ])
+    // si no queda ninguna válida, easy
+    expect(
+      normalizeSkillCheck({
+        id: 's',
+        rounds: [{ areaSize: -1, speedMultiplier: 1 }],
+      }).rounds,
+    ).toEqual(['easy'])
+  })
+})
+
+describe('menú de lista: contrato', () => {
+  test('menu:open, menu:key y menu:close viajan tipados', () => {
+    const got: unknown[] = []
+    function Probe() {
+      usePrimitiveEvent('menu:open', (d) => got.push(['open', d.id]))
+      usePrimitiveEvent('menu:key', (d) => got.push(['key', d.key]))
+      usePrimitiveEvent('menu:close', () => got.push(['close']))
+      return null
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => root!.render(<Probe />))
+    act(() =>
+      emitPrimitive('menu:open', {
+        id: 'm',
+        title: 'T',
+        items: [{ id: 'a', label: 'A', values: ['x', { label: 'y' }] }],
+      }),
+    )
+    act(() => emitPrimitive('menu:key', { key: 'enter' }))
+    act(() => emitPrimitive('menu:close'))
+    expect(got).toEqual([['open', 'm'], ['key', 'enter'], ['close']])
+  })
+
+  test('los callbacks del menú y el resultado timeout de la alerta llegan a Lua', async () => {
+    const seen: [string, unknown][] = []
+    for (const e of [
+      'menu:select',
+      'menu:change',
+      'menu:close',
+      'alert:result',
+    ])
+      mockNui(e, (d: unknown) => {
+        seen.push([e, d])
+        return {}
+      })
+    callbackPrimitive('menu:select', {
+      id: 'm',
+      index: 0,
+      itemId: 'a',
+      valueIndex: 1,
+    })
+    callbackPrimitive('menu:change', {
+      id: 'm',
+      index: 1,
+      itemId: 'b',
+      checked: true,
+      cause: 'check',
+    })
+    callbackPrimitive('menu:close', { id: 'm', reason: 'escape' })
+    callbackPrimitive('alert:result', { id: 'a', result: 'timeout' })
+    await Promise.resolve()
+    expect(seen.map(([e]) => e)).toEqual([
+      'menu:select',
+      'menu:change',
+      'menu:close',
+      'alert:result',
+    ])
+    expect(seen[3]![1]).toEqual({ id: 'a', result: 'timeout' })
+  })
+})

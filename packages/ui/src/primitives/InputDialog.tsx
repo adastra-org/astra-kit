@@ -1,69 +1,43 @@
-import type { InputDialogData, InputField, InputValue } from '@adastrarp/nui'
+import type { InputDialogData, InputValue } from '@adastrarp/nui'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../Button'
-import { Field } from '../Field'
 import { Dialog } from './Dialog'
-import { displayToIso, fieldLabel, isoToDisplay } from './fieldLogic'
+import { initial, toValue, validate, type Raw } from './fieldLogic'
 import {
   CheckboxField,
+  ColorField,
   DateField,
+  DateRangeField,
+  MultiSelectField,
   NumberField,
   SelectField,
+  SliderField,
+  TextareaField,
+  TextField,
+  TimeField,
   type ControlProps,
-  type Raw,
 } from './fields'
+import type { IconMap } from './shared'
 
 export interface InputDialogProps {
   data: InputDialogData
-  /** `values` por `id` de campo, o `null` si se canceló (botón o Escape). */
+  /** `values` por `id` de campo, o `null` si se canceló (botón o Escape). Con `allowCancel: false` nunca es `null`. */
   onResult: (values: Record<string, InputValue> | null) => void
-}
-
-const initial = (f: InputField): Raw =>
-  f.type === 'checkbox'
-    ? f.default === true
-    : f.default === undefined
-      ? ''
-      : f.type === 'date'
-        ? isoToDisplay(String(f.default))
-        : String(f.default)
-
-/** Error de validación en español o `undefined`. Los vacíos opcionales son válidos. */
-function validate(f: InputField, raw: Raw): string | undefined {
-  if (f.type === 'checkbox') {
-    return f.required && raw !== true ? 'Debes marcar esta casilla.' : undefined
-  }
-  const text = String(raw).trim()
-  if (text === '') return f.required ? 'Este campo es obligatorio.' : undefined
-  if (f.type === 'number') {
-    const n = Number(text)
-    if (!Number.isFinite(n)) return 'Escribe un número.'
-    if (f.min !== undefined && n < f.min) return `El mínimo es ${f.min}.`
-    if (f.max !== undefined && n > f.max) return `El máximo es ${f.max}.`
-  }
-  if (f.type === 'date' && displayToIso(text) === null)
-    return 'Escribe una fecha real en formato dd/mm/aaaa.'
-  return undefined
-}
-
-/** Valor final para Lua: número -> `number`, checkbox -> `boolean`, fecha -> `YYYY-MM-DD`, vacío en number/select/date -> `null`. */
-function toValue(f: InputField, raw: Raw): InputValue {
-  if (f.type === 'checkbox') return raw === true
-  const text = String(raw).trim()
-  if (f.type === 'number') return text === '' ? null : Number(text)
-  if (f.type === 'text') return String(raw)
-  if (f.type === 'date') return text === '' ? null : displayToIso(text)
-  return text === '' ? null : text
+  /** Íconos por clave para `field.icon`. */
+  icons?: IconMap
 }
 
 /**
- * Diálogo de formulario: text, number, select, checkbox y date. Valida `required` / `min` / `max` al enviar y deja el
- * foco en el primer campo con error. Escape o "Cancelar" devuelven `null`.
+ * Diálogo de formulario: text, textarea, number, slider, select, multi-select, checkbox, date, date-range, time y color.
+ * Valida al enviar (`required`, `min` / `max`, `minLength` / `maxLength`, `maxSelected`, orden del rango) y deja el foco
+ * en el primer campo con error. Escape o "Cancelar" devuelven `null`; con `allowCancel: false` no hay cancelar y Escape
+ * no cierra.
  */
-export function InputDialog({ data, onResult }: InputDialogProps) {
+export function InputDialog({ data, onResult, icons }: InputDialogProps) {
   const titleId = useId()
   const formId = useId()
   const form = useRef<HTMLFormElement>(null)
+  const allowCancel = data.allowCancel !== false
   const [raw, setRaw] = useState<Record<string, Raw>>(() =>
     Object.fromEntries(data.fields.map((f) => [f.id, initial(f)])),
   )
@@ -88,9 +62,16 @@ export function InputDialog({ data, onResult }: InputDialogProps) {
     if (Object.keys(found).length > 0) {
       setErrors(found)
       const first = data.fields.find((f) => found[f.id])
-      const controls = form.current?.querySelectorAll<HTMLElement>('[name]')
+      // `name` (inputs y botones) o `data-field` (el slider, que no es un control nativo).
+      const controls = form.current?.querySelectorAll<HTMLElement>(
+        '[name], [data-field]',
+      )
       ;[...(controls ?? [])]
-        .find((el) => el.getAttribute('name') === first!.id)
+        .find(
+          (el) =>
+            (el.getAttribute('name') ?? el.getAttribute('data-field')) ===
+            first!.id,
+        )
         ?.focus()
       return
     }
@@ -102,7 +83,12 @@ export function InputDialog({ data, onResult }: InputDialogProps) {
   }
 
   return (
-    <Dialog labelledBy={titleId} onEscape={() => onResult(null)}>
+    <Dialog
+      labelledBy={titleId}
+      onEscape={() => {
+        if (allowCancel) onResult(null)
+      }}
+    >
       <h2 id={titleId} className="text-h4">
         {data.title}
       </h2>
@@ -119,13 +105,16 @@ export function InputDialog({ data, onResult }: InputDialogProps) {
             field={f}
             value={raw[f.id] ?? ''}
             error={errors[f.id]}
+            icons={icons}
             onChange={(v) => set(f.id, v)}
           />
         ))}
         <div className="flex justify-end gap-2 pt-2">
-          <Button onClick={() => onResult(null)}>
-            {data.cancelLabel ?? 'Cancelar'}
-          </Button>
+          {allowCancel && (
+            <Button onClick={() => onResult(null)}>
+              {data.cancelLabel ?? 'Cancelar'}
+            </Button>
+          )}
           <Button type="submit" variant="primary">
             {data.confirmLabel ?? 'Aceptar'}
           </Button>
@@ -139,28 +128,25 @@ function FieldControl(props: ControlProps) {
   switch (props.field.type) {
     case 'select':
       return <SelectField {...props} />
+    case 'multi-select':
+      return <MultiSelectField {...props} />
     case 'checkbox':
       return <CheckboxField {...props} />
     case 'number':
       return <NumberField {...props} />
+    case 'slider':
+      return <SliderField {...props} />
     case 'date':
       return <DateField {...props} />
+    case 'date-range':
+      return <DateRangeField {...props} />
+    case 'time':
+      return <TimeField {...props} />
+    case 'color':
+      return <ColorField {...props} />
+    case 'textarea':
+      return <TextareaField {...props} />
     default:
       return <TextField {...props} />
   }
-}
-
-function TextField({ field: f, value, error, onChange }: ControlProps) {
-  return (
-    <Field
-      name={f.id}
-      label={fieldLabel(f)}
-      hint={f.description}
-      error={error}
-      type="text"
-      value={String(value)}
-      placeholder={f.placeholder}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  )
 }

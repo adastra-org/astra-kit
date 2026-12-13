@@ -30,7 +30,7 @@ export function Dialog({
     const target =
       node?.querySelector<HTMLElement>('[data-autofocus]') ??
       node?.querySelector<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled])',
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="slider"]:not([aria-disabled="true"])',
       )
     target?.focus()
   }, [])
